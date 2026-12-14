@@ -25,7 +25,8 @@ def frames(src, fps):
     kw = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
     p = subprocess.Popen([ffm.ffmpeg(), "-v", "error", "-nostdin", "-i", src, "-vf",
                           f"fps={fps},scale={W}:{H}:flags=lanczos,pad={TW}:{TH}:0:0:black",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, **kw)
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **kw)
     n = TW * TH * 3
     while True:
         b = p.stdout.read(n)

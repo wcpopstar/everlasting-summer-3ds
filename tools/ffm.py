@@ -25,10 +25,18 @@ def ffmpeg():
 
 
 def run(args, **kw):
-    """ffmpeg <args>, quiet; no console window pops up on Windows."""
+    """ffmpeg <args>, quiet; no console window pops up on Windows.
+    std handles are always explicit: a windowed (console-less) app has none to inherit."""
     if sys.platform == "win32":
         kw.setdefault("creationflags", 0x08000000)  # CREATE_NO_WINDOW
-    return subprocess.run([ffmpeg(), "-v", "error", "-nostdin", "-y"] + args, check=True, **kw)
+    kw.setdefault("stdin", subprocess.DEVNULL)
+    kw.setdefault("stdout", subprocess.DEVNULL)
+    kw.setdefault("stderr", subprocess.PIPE)
+    r = subprocess.run([ffmpeg(), "-v", "error", "-nostdin", "-y"] + args, **kw)
+    if r.returncode:
+        err = (r.stderr or b"").decode("utf-8", "replace").strip()[-300:]
+        raise RuntimeError(f"ffmpeg failed ({r.returncode}): {err}")
+    return r
 
 
 def to_ogg(src, dst):
