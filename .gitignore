@@ -1,0 +1,15 @@
+# Whitelist: only the port's own code goes into git.
+# Game files (game/, renpy/, lib/, exe/app), converted data (build/, dist/, work/),
+# romfs (game fonts + GUI art), mods and the local icon are never committed.
+/*
+!/.gitignore
+!/README.md
+!/build.sh
+!/engine/
+!/tools/
+/engine/*
+!/engine/CMakeLists.txt
+!/engine/icon_fan.png
+!/engine/source/
+__pycache__/
+.DS_Store
