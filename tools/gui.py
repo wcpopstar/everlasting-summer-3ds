@@ -2,14 +2,13 @@
 """Build the 3DS interface textures from the game's own GUI art (archive.rpa).
 
 Everything is laid out for the 3DS screens (top 400x240, bottom 320x240) and
-written as .t3x into <romfs>/gui/, plus gui/hot.txt (title board hotspots).
+written as .t3x into <data_dir>/gui/, plus gui/hot.txt (title board hotspots).
 
-Usage: gui.py <game_dir> <romfs_dir>
+Usage: gui.py <game_dir> <data_dir>   (data_dir = es3ds folder of the SD card)
 Needs Pillow + numpy (pip3 install --user pillow numpy).
 """
 import io
 import os
-import subprocess
 import sys
 
 import numpy as np
@@ -17,8 +16,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rpa  # noqa: E402
+import t3x  # noqa: E402
 
-TEX3DS = os.path.join(os.environ.get("DEVKITPRO", "/opt/devkitpro"), "tools/bin/tex3ds")
 TOP_K = 240.0 / 1080.0
 TIMES = ["day", "sunset", "night", "prologue"]  # engine sprite time order
 
@@ -46,12 +45,9 @@ class Src:
 
 def save(im, out, name, fmt="rgba8"):
     os.makedirs(out, exist_ok=True)
-    png = os.path.join(out, name + ".png")
-    im.save(png)
-    subprocess.check_call([TEX3DS, "-f", fmt, "-z", "auto", "-o", os.path.join(out, name + ".t3x"), png],
-                          stdout=subprocess.DEVNULL)
-    if not os.environ.get("GUI_PREVIEW"):
-        os.remove(png)
+    t3x.write_t3x(im, os.path.join(out, name + ".t3x"), fmt)
+    if os.environ.get("GUI_PREVIEW"):
+        im.save(os.path.join(out, name + ".png"))
 
 
 def nine_slice(src, w, h, left, right, top, bottom, k):
@@ -80,9 +76,9 @@ def notebook(src, name):
     return Image.eval(im, lambda v: min(255, int(v * 1.45 + 12)))  # the originals are dimmed
 
 
-def main():
-    game, romfs = sys.argv[1], sys.argv[2]
-    out = os.path.join(romfs, "gui")
+def main(argv=None):
+    game, data = (sys.argv[1:] if argv is None else argv)[:2]
+    out = os.path.join(data, "gui")
     src = Src(game)
 
     # dialogue frame for the bottom screen, one per time of day: the original box

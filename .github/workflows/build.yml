@@ -1,0 +1,92 @@
+name: build
+
+# Every push builds the engine and the installers (downloadable from the run's artifacts).
+# A tag "v*" also publishes them as a GitHub Release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portlibs
+        run: dkp-pacman -Q 3ds-libvorbisidec || dkp-pacman -Sy --noconfirm 3ds-libvorbisidec
+      - name: Build es3ds.3dsx
+        run: |
+          cmake -S engine -B engine/build -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/3DS.cmake" -DCMAKE_BUILD_TYPE=Release
+          cmake --build engine/build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: es3ds.3dsx
+          path: engine/build/es3ds.3dsx
+
+  installer:
+    needs: engine
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: ES3DS-Installer-Windows.zip
+          - os: macos-latest
+            asset: ES3DS-Installer-macOS-AppleSilicon.zip
+          - os: macos-15-intel
+            asset: ES3DS-Installer-macOS-Intel.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: es3ds.3dsx
+          path: engine/build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencies
+        run: python -m pip install pyinstaller pillow numpy etcpak freetype-py imageio-ffmpeg
+      - name: Self-test (texture and LZ11 encoders)
+        run: python tools/selftest.py
+      - name: Pack
+        run: python tools/pack_installer.py engine/build/es3ds.3dsx out
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item tools/README-installer.txt out/README.txt
+          Compress-Archive -Path out/ES3DS-Installer.exe, out/README.txt -DestinationPath ${{ matrix.asset }}
+      - name: Zip (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cp tools/README-installer.txt out/README.txt
+          cd out && ditto -c -k --sequesterRsrc --keepParent "ES3DS Installer.app" ../app.zip && cd ..
+          mkdir pkg && cd pkg && ditto -x -k ../app.zip . && cp ../out/README.txt . && cd ..
+          ditto -c -k pkg ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* --title "Бесконечное лето 3DS $GITHUB_REF_NAME" \
+            --notes-file tools/RELEASE_NOTES.md

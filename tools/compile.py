@@ -1552,8 +1552,8 @@ def pack_tint(r, g, b):
     return (cl(r) << 16) | (cl(g) << 8) | cl(b)
 
 
-def main():
-    game, out = sys.argv[1], sys.argv[2]
+def main(argv=None):
+    game, out = (sys.argv[1:] if argv is None else argv)[:2]
     c = Compiler(game)
     c.run()
     size, nassets = c.write(out)

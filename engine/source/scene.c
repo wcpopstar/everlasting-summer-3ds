@@ -305,7 +305,7 @@ static void atl_apply(int prog, float t, float w, float h, float *v)
 
 static C2D_Font g_font;
 static C2D_TextBuf g_tbuf;
-#define FONT_PX 22.0f  // romfs font.bcfnt glyph size
+#define FONT_PX 22.0f  // sdmc:/es3ds/font.bcfnt glyph size
 
 static void text_parse(const ImageDef *im, C2D_Text *t, float *scale)
 {

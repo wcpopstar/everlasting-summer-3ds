@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *font_files[GF_N] = {"romfs:/font.bcfnt", "romfs:/font_head.bcfnt", "romfs:/font_menu.bcfnt"};
+static const char *font_files[GF_N] = {"sdmc:/es3ds/font.bcfnt", "sdmc:/es3ds/font_head.bcfnt", "sdmc:/es3ds/font_menu.bcfnt"};
 static const char *img_files[GI_N] = {
     "dlg_day", "dlg_sunset", "dlg_night", "dlg_prologue", "leaves", "icons", "paper", "menubar", "misc",
     "nb_prefs", "nb_save", "nb_load", "nb_history", "title_bottom", "hot_0", "hot_1", "hot_2", "hot_3", "hot_4", "cards", "gal_locked"};
@@ -64,11 +64,11 @@ void gui_init(C2D_TextBuf tbuf)
     }
     for (int i = 0; i < GI_N; i++) {
         char path[64];
-        snprintf(path, sizeof path, "romfs:/gui/%s.t3x", img_files[i]);
+        snprintf(path, sizeof path, "sdmc:/es3ds/gui/%s.t3x", img_files[i]);
         g_sheets[i] = C2D_SpriteSheetLoad(path);
         if (g_sheets[i]) g_img[i] = C2D_SpriteSheetGetImage(g_sheets[i], 0);
     }
-    FILE *f = fopen("romfs:/gui/hot.txt", "r");
+    FILE *f = fopen("sdmc:/es3ds/gui/hot.txt", "r");
     if (f) {
         for (int i = 0; i < 5; i++)
             if (fscanf(f, "%f %f", &g_hot[i][0], &g_hot[i][1]) != 2) break;

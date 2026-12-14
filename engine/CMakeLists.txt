@@ -31,4 +31,5 @@ ctr_generate_smdh(es3ds.smdh
     AUTHOR      "фанатский порт"
     ICON        ${ES_ICON}
 )
-ctr_create_3dsx(es3ds SMDH es3ds.smdh ROMFS ${CMAKE_CURRENT_SOURCE_DIR}/romfs)
+# no romfs: fonts and interface art come from the game, so the installer puts them on the SD card
+ctr_create_3dsx(es3ds SMDH es3ds.smdh)

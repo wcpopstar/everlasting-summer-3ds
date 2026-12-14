@@ -1,0 +1,36 @@
+"""Locate ffmpeg: $ES3DS_FFMPEG, the copy bundled with imageio-ffmpeg (the installer), or PATH."""
+import os
+import shutil
+import subprocess
+import sys
+
+_path = None
+
+
+def ffmpeg():
+    global _path
+    if _path:
+        return _path
+    p = os.environ.get("ES3DS_FFMPEG")
+    if not p:
+        try:
+            import imageio_ffmpeg
+            p = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:  # noqa: BLE001
+            p = shutil.which("ffmpeg")
+    if not p:
+        raise RuntimeError("ffmpeg not found (pip install imageio-ffmpeg, or install ffmpeg)")
+    _path = p
+    return p
+
+
+def run(args, **kw):
+    """ffmpeg <args>, quiet; no console window pops up on Windows."""
+    if sys.platform == "win32":
+        kw.setdefault("creationflags", 0x08000000)  # CREATE_NO_WINDOW
+    return subprocess.run([ffmpeg(), "-v", "error", "-nostdin", "-y"] + args, check=True, **kw)
+
+
+def to_ogg(src, dst):
+    """Any audio -> 32 kHz Vorbis q3 (what the engine streams)."""
+    run(["-i", src, "-vn", "-ar", "32000", "-c:a", "libvorbis", "-q:a", "3", "-f", "ogg", dst])

@@ -577,7 +577,7 @@ static int32_t card_tex(const Card *c)
     return tex_card[c->v][c->suit];
 }
 
-// a card from the 3DS card atlas (romfs gui/cards.t3x: 48x72 cells, enlarged corner index);
+// a card from the 3DS card atlas (sdmc:/es3ds/gui/cards.t3x: 48x72 cells, enlarged corner index);
 // falls back to the game's own card texture
 #define CW 48.0f
 #define CH 72.0f

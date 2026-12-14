@@ -1,44 +1,15 @@
 #!/bin/bash
-# Full build: script -> bytecode, assets -> 3DS formats, font, engine.
-# Usage: ./build.sh [--install-azahar]
+# Full build: game -> 3DS data (tools/es3ds_build.py), engine -> es3ds.3dsx, dist/SD layout.
+# Usage: ./build.sh [--install-azahar | --install-sd [path]]
+# Needs: devkitPro (3ds-dev, 3ds-libvorbisidec) for the engine;
+#        python3 + pip install pillow numpy etcpak freetype-py imageio-ffmpeg for the data.
 set -euo pipefail
 cd "$(dirname "$0")"
-export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM
+export DEVKITPRO=${DEVKITPRO:-/opt/devkitpro} DEVKITARM=${DEVKITARM:-/opt/devkitpro/devkitARM}
 
-echo "== compile script"
-python3 -I tools/compile.py game build/data
-
-echo "== gallery thumbnails"
-python3 tools/gallery.py game build/data  # not -I: needs Pillow from the user site
-
-echo "== convert assets (incremental)"
-python3 -I tools/assets.py game build/data/assets.json build/data 2>&1 | grep -v "Skipping chunk" || true
-
-echo "== video"
-python3 -I tools/video.py game video/opening.ogv build/data 15
-
-echo "== font"
-python3 -I - <<'EOF'
-import struct
-b = open('build/data/script.bin', 'rb').read()
-n, bl = struct.unpack('<ii', b[4:12])
-blob = b[12 + 4 * n:12 + 4 * n + bl].decode('utf-8')
-import glob
-ui = "".join(open(f, encoding="utf-8").read() for f in glob.glob("engine/source/*.[ch]"))  # menu strings
-chars = set(blob) | set(ui) | {chr(c) for c in range(32, 127)} | set("…«»—–№ёЁ’“”•▼·")
-open('build/charset.txt', 'w').write(' '.join(str(ord(c)) for c in sorted(chars) if ord(c) >= 32))
-EOF
-mkdir -p engine/romfs
-"$DEVKITPRO/tools/bin/mkbcfnt" -s 22 -w build/charset.txt -o engine/romfs/font.bcfnt game/fonts/calibri.ttf
-# the game's other fonts: corbel (headers, chapter titles, credits), century gothic (title menu)
-"$DEVKITPRO/tools/bin/mkbcfnt" -s 26 -w build/charset.txt -o engine/romfs/font_head.bcfnt game/fonts/corbel.ttf
-"$DEVKITPRO/tools/bin/mkbcfnt" -s 22 -w build/charset.txt -o engine/romfs/font_menu.bcfnt game/fonts/gothic.TTF
-
-echo "== interface art (from the game's GUI)"
-if [[ ! -f engine/romfs/gui/hot.txt || tools/gui.py -nt engine/romfs/gui/hot.txt ]]; then
-    # not -I: needs Pillow/numpy from the user site (pip3 install --user pillow numpy)
-    python3 tools/gui.py game engine/romfs
-fi
+echo "== data (script, fonts, interface, images, sound, video)"
+# not -I: the packages live in the user site
+python3 tools/es3ds_build.py game build/data
 
 echo "== engine"
 cmake -S engine -B engine/build -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/3DS.cmake" -DCMAKE_BUILD_TYPE=Release >/dev/null

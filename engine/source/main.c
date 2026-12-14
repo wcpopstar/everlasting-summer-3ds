@@ -18,6 +18,7 @@
 #include "script.h"
 
 #define DATA_ROOT "sdmc:/es3ds"
+#define DATA_VERSION 1  // keep in sync with tools/es3ds_build.py
 #define SAVE_DIR DATA_ROOT "/saves"
 #define BOT_W 320
 #define BOT_H 240
@@ -2064,13 +2065,23 @@ int main(void)
     osSetSpeedupEnable(true);  // New 3DS: 804 MHz + L2 cache; no-op on Old 3DS
     gfxInitDefault();
     gfxSet3D(true);
-    romfsInit();
     g_log = fopen(DATA_ROOT "/log.txt", "w");
 
-    if (!script_load(&S, DATA_ROOT "/script.bin")) {
+    // the data on the SD card is made by the PC installer from the player's own copy of the game
+    int data_ver = 0;
+    FILE *vf = fopen(DATA_ROOT "/data_version.txt", "r");
+    if (vf) {
+        if (fscanf(vf, "%d", &data_ver) != 1) data_ver = 0;
+        fclose(vf);
+    }
+    if (data_ver != DATA_VERSION || !script_load(&S, DATA_ROOT "/script.bin")) {
         // the debug console font has no Cyrillic
-        fatal_screen("Game data not found: sdmc:/es3ds/script.bin\n\n"
-                     "Copy the folder 'es3ds' (from dist/SD)\nto the root of the SD card.");
+        fatal_screen(data_ver && data_ver != DATA_VERSION
+                     ? "Game data on the SD card is from\nanother version of the port.\n\n"
+                       "Run the installer from the same release\nas es3ds.3dsx again."
+                     : "Game data not found: sdmc:/es3ds\n\n"
+                       "Run the ES3DS installer on a PC:\nit converts your Everlasting Summer\n"
+                       "(free on Steam) and copies it\nto the SD card.");
         gfxExit();
         return 0;
     }
@@ -2192,7 +2203,6 @@ int main(void)
     C2D_Fini();
     C3D_Fini();
     if (g_log) fclose(g_log);
-    romfsExit();
     gfxExit();
     return 0;
 }
